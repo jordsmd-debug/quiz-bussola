@@ -14,11 +14,45 @@
 <meta property="og:description" content="Descobre onde ela está e quando a porta se abre.">
 <!-- Página V2 da Bússola para tráfego direto. As telas são ilustrativas; os depoimentos seguem ocultos até haver prints reais. -->
 <script>
+/* Um rastreador so: cada etapa avisa o painel (/painel) e o pixel da Meta com o mesmo nome e o mesmo codigo de evento.
+   As respostas, o nome e a data de nascimento da pessoa nunca saem daqui. O painel recebe so o assunto escolhido (ex.: Dinheiro). */
+window.RASTRO=(function(){
+  const E={"capa":[null,"PageView"],"genero":["Quiz01_Inicio",null],"nome":["Quiz02_Nome",null],"area":["Quiz03_Assunto",null],"vive":["Quiz04_Vive",null],"sente":["Quiz05_Sente",null],"pesa":["Quiz06_Pesa",null],"tempo":["Quiz07_Tempo",null],"certeza":["Quiz08_Certeza",null],"tentou":["Quiz09_Tentou",null],"decidiu":["Quiz10_Pensa",null],"jeito":["Quiz11_Jeito",null],"empurra":["Quiz12_Decisao",null],"quebra":["Quiz13_Direcao",null],"mapaja":["Quiz14_Mapa",null],"relogio":["Quiz15_FotoDoCeu",null],"pein":["Quiz16_Pein",null],"quer":["Quiz17_Quer",null],"cre":["Quiz18_Astrologia",null],"data":["Quiz19_Data",null],"ceu":["Quiz20_Ceu",null],"hora":["Quiz21_HoraCidade",null],"faria":["Quiz22_Diagnostico",null],"video":["Video_Abriu",null],"videofim":["Video_Liberou",null],"calculo":["Carta_Calculo",null],"carta":["Carta_Entregue","Lead"],"vsl":["VSL_Abriu",null],"vslplay":["VSL_Play",null],"vsl25":["VSL_25",null],"vsl50":["VSL_50",null],"vsl75":["VSL_75",null],"oferta":["Oferta_Apareceu","ViewContent"],"vslfim":["VSL_Fim",null],"checkout":["Oferta_Clique","InitiateCheckout"]}, Q=new URLSearchParams(location.search), mudo=/workers\.dev$/.test(location.hostname)||location.protocol==="file:";
+  const le=(a,k)=>{try{return a.getItem(k)}catch(e){return null}}, poe=(a,k,v)=>{try{a.setItem(k,v)}catch(e){}}, L=(()=>{try{return localStorage}catch(e){}})(), S=(()=>{try{return sessionStorage}catch(e){}})();
+  const novo=()=>{const b=new Uint8Array(12);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,"0")).join("");};
+  let aid=le(L,"bussola-b-id"); if(!/^[a-f0-9]{24}$/.test(aid||"")){aid=novo();poe(L,"bussola-b-id",aid);}
+  if(Q.has("teste")) Q.get("teste")==="0"?poe(L,"bussola-b-teste",""):poe(L,"bussola-b-teste","1");
+  const teste=le(L,"bussola-b-teste")==="1";
+  let feitas; try{feitas=new Set(JSON.parse(le(S,"bussola-b-feitas")||"[]"));}catch(e){feitas=new Set();}
+  const ck=n=>(document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]+)"))||[])[1]||"";
+  function origem(){ const o={}, K=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","src","sck"]; K.forEach(k=>{if(Q.get(k))o[k]=Q.get(k).slice(0,120);});
+    if(!Object.keys(o).length) try{JSON.parse(le(L,"bussola-b-origem")||"[]").forEach(([k,v])=>{if(K.includes(k))o[k]=String(v).slice(0,120);});}catch(e){} return o; }
+  let fila=[], tm=0, ultima="capa", area="";
+  function manda(){ clearTimeout(tm); tm=0; if(mudo||!fila.length) return; const ev=fila; fila=[]; const agora=Date.now();
+    const c=JSON.stringify({aid,teste,area,origem:origem(),px:!!window.fbq,fbp:ck("_fbp"),fbc:ck("_fbc")||(Q.get("fbclid")?`fb.1.${agora}.${Q.get("fbclid")}`:""),eventos:ev.map(({t,...x})=>({...x,ha:agora-t}))});
+    try{ fetch("/api/evento",{method:"POST",headers:{"Content-Type":"application/json"},body:c,keepalive:true}).catch(()=>{}); }catch(e){} }
+  function etapa(cod,x){ if(!E[cod]) return; ultima=cod; if(x&&x.area) area=x.area; if(feitas.has(cod)) return; feitas.add(cod); poe(S,"bussola-b-feitas",JSON.stringify([...feitas]));
+    const id=novo(), [meta,padrao]=E[cod];
+    if(window.fbq&&!teste){ if(meta) fbq("trackCustom",meta,{etapa:cod},{eventID:id}); if(padrao) fbq("track",padrao,VALOR[padrao]||{},{eventID:id+"-p"}); }
+    fila.push({cod,id,t:Date.now()}); if(cod==="checkout") manda(); else if(!tm) tm=setTimeout(manda,400); }
+  const PROD={content_name:"Bussola Astrologica",content_category:"bussola-2",value:47,currency:"BRL"}, VALOR={ViewContent:PROD,InitiateCheckout:PROD,Lead:{content_name:"Carta da Bussola"}};
+  const DE={QuizVideo:"videofim",QuizResultado:"carta",VslAbre:"vsl",VslVolta:"vsl",VslInicio:"vslplay",Vsl25:"vsl25",Vsl50:"vsl50",Vsl75:"vsl75",VslPitch:"oferta",VslFim:"vslfim"};
+  /* recebe os avisos que o quiz ja dava */
+  function aviso(n,x){ if(n==="QuizEtapa") return etapa(x.etapa,x); if(DE[n]){ etapa(DE[n]); if(n==="VslVolta"&&x&&x.pitch) etapa("oferta"); return; }
+    if(n==="QuizInicio"||n==="QuizContinua"||n==="QuizPadrao") return; if(window.fbq&&!teste) fbq("trackCustom",n,x||{}); }
+  addEventListener("pagehide",manda); document.addEventListener("visibilitychange",()=>{if(document.hidden)manda();});
+  document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest('a[href*="pay.hotmart.com"]')) etapa("checkout"); },true);
+  let pulsos=0; setInterval(()=>{ if(!document.hidden&&pulsos++<120){ fila.push({cod:ultima,pulso:1,t:Date.now()}); manda(); } },30000);
+  return {aid,teste,etapa,aviso};
+})();
+</script>
+<script>
 /* Pixel da Meta: só dispara no domínio oficial, para a prévia não sujar os dados dos anúncios. */
 if(/(^|\.)crassusastrologo\.com\.br$/.test(location.hostname)){
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('set','autoConfig',false,'776532458708522');fbq('init','776532458708522');fbq('track','PageView');
+fbq('set','autoConfig',false,'776532458708522');fbq('init','776532458708522',{external_id:RASTRO.aid});
 }
+RASTRO.etapa('capa');
 </script>
 <style>
 :root{
@@ -1065,7 +1099,7 @@ const CHECKOUT = "https://pay.hotmart.com/Q107238351O?checkoutMode=10";
   ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","src","sck"].forEach(k=>{ if(q.get(k)) u.searchParams.set(k,q.get(k)); });
   document.querySelectorAll(".js-checkout").forEach(a=>{ if(a.closest(".nav")||a.closest(".hero")) return;
     a.href=u.toString();
-    a.addEventListener("click",()=>{ if(window.fbq) fbq("track","InitiateCheckout",{content_name:"Bussola Astrologica",content_category:"bussola-2",value:47,currency:"BRL"}); });
+    
   });
 })();
 
@@ -1444,7 +1478,7 @@ const FATOS=(function(){
 })();
 (function(){
   const $=q=>document.querySelector(q), xp=$("#fase"), NS="http://www.w3.org/2000/svg", calmo=(/[?&]movimento=0/.test(location.search)||matchMedia("(prefers-reduced-motion:reduce) and (hover:none)").matches)&&!/[?&]movimento=1/.test(location.search);
-  const espera=ms=>new Promise(r=>setTimeout(r,ms)), evento=(n,x)=>{ if(window.fbq) fbq("trackCustom",n,x||{}); };
+  const espera=ms=>new Promise(r=>setTimeout(r,ms)), evento=(n,x)=>RASTRO.aviso(n,x);
   const limpo=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const NOME={sol:"Sol",lua:"Lua",mercurio:"Mercúrio",venus:"Vênus",marte:"Marte"}, SIGNO=["Áries","Touro","Gêmeos","Câncer","Leão","Virgem","Libra","Escorpião","Sagitário","Capricórnio","Aquário","Peixes"];
   const TOCA={sol:"da sua identidade, de quem você é",lua:"das suas emoções e do que te dá segurança",mercurio:"do seu jeito de pensar e de conversar",venus:"do que você ama e do valor que dá às coisas",marte:"da sua força para agir"};
@@ -1616,7 +1650,7 @@ const FATOS=(function(){
   async function abre(i){
     const p=PASSOS[i], minha=++vez, veio=atual; atual=i; document.body.classList.add("em-quiz"); scrollTo({top:0,behavior:"instant"});
     xp.dataset.passo=p.id; const ast=p.astro||p.id; xp.dataset.astro=ast; xp.dataset.modo=p.modo||"papo"; xp.querySelectorAll(".passo").forEach(e=>e.classList.remove("on")); $("#papo").classList.add("on");
-    evento("QuizEtapa",{etapa:p.id}); if(i>0) guarda({etapa:"quiz",passo:p.id});
+    evento("QuizEtapa",{etapa:p.id,area:eu.area}); if(i>0) guarda({etapa:"quiz",passo:p.id});
     const r=$("#xResp"), b=$("#xBalao"); r.classList.remove("on"); r.innerHTML=""; b.innerHTML="";
     const v=V(), fica=i>0&&i>veio&&p.astro===(PASSOS[i-1].astro||PASSOS[i-1].id); if(!fica){ $("#papo").classList.add("longe"); $("#xAstro").classList.remove("on"); if(v) v.vai(ast); else vaiReserva(ast,true); som(p.id); await espera(calmo?500:!v?1200:PASSOS[i-1]?.id==="data"?2150:1600); if(minha!==vez) return; $("#papo").classList.remove("longe"); rotulo(ast); }
 

@@ -1,0 +1,26 @@
+services:
+  quiz_bussola:
+    build: .
+    image: quiz-bussola:2.0.0
+    environment:
+      - PAINEL_USUARIO=crassus
+      - PAINEL_SENHA=${PAINEL_SENHA}   # 10 letras ou mais; sem ela o painel nao abre
+      - META_TOKEN=${META_TOKEN:-}     # opcional: envio dos eventos pelo servidor
+      - META_TESTE=${META_TESTE:-}     # opcional: codigo da aba "Testar eventos"; tirar depois do teste
+    volumes:
+      - quiz_dados:/app/dados          # sem este volume os numeros somem a cada atualizacao
+    networks: [network_swarm_public]
+    deploy:
+      replicas: 1                      # manter 1
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=network_swarm_public
+        - traefik.http.routers.quiz_bussola.rule=Host(`quiz.crassusastrologo.com.br`)
+        - traefik.http.routers.quiz_bussola.entrypoints=websecure
+        - traefik.http.routers.quiz_bussola.tls.certresolver=letsencryptresolver
+        - traefik.http.services.quiz_bussola.loadbalancer.server.port=80
+volumes:
+  quiz_dados:
+networks:
+  network_swarm_public:
+    external: true

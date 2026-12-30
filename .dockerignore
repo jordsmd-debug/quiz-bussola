@@ -1,2 +1,6 @@
 videos/
+dados/
+.git
+.env
 README.md
+**/__pycache__
